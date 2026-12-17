@@ -1,7 +1,7 @@
 {
-  "version": "5.0.0",
-  "build": "20261217a",
+  "version": "5.0.1",
+  "build": "20261217b",
   "html": "Mujtaba_Saeed_Khata_App.html",
   "force": false,
-  "notes": "Contact list + Add Party فکس + آٹو اپڈیٹ سسٹم"
+  "notes": "آٹو اپڈیٹ لنک کی درستگی، APK میں ڈیٹا محفوظ رکھتے ہوئے اپڈیٹ، اور واضح خرابی پیغام"
 }

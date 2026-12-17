@@ -15006,11 +15006,20 @@ if ('serviceWorker' in navigator) {
 
   /* ========== سیٹنگ: صرف یہ ایک لنک بدلیں جب ہوسٹ بدلیں ========== */
   var UPDATE_BASE = localStorage.getItem('msh_update_base') || '';
-  /* مثال: https://raw.githubusercontent.com/USERNAME/REPO/main/  */
-  /* یا:   https://your-site.netlify.app/                         */
+  /* درست مثال: https://raw.githubusercontent.com/USER/REPO/main/ */
+  function normalizeBase(value){
+    value = String(value || '').trim();
+    value = value.replace(/[?#].*$/, '');
+    value = value.replace(/\/version\.json$/i, '/');
+    value = value.replace(/\/Mujtaba_Saeed_Khata_App\.html$/i, '/');
+    value = value.replace(/\/refs\/heads\/([^/]+)\/?$/i, '/$1/');
+    return value ? value.replace(/\/?$/, '/') : '';
+  }
+  UPDATE_BASE = normalizeBase(UPDATE_BASE);
+  try { if (UPDATE_BASE) localStorage.setItem('msh_update_base', UPDATE_BASE); } catch(e){}
 
-  var LOCAL_VERSION = '5.0.0';
-  var LOCAL_BUILD = '20261217a';
+  var LOCAL_VERSION = '5.0.1';
+  var LOCAL_BUILD = '20261217b';
 
   function $(id){ return document.getElementById(id); }
 
@@ -15051,18 +15060,13 @@ if ('serviceWorker' in navigator) {
       .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); })
       .then(function(text){
         if (!text || text.length < 10000 || text.indexOf('<html') < 0) throw new Error('invalid html');
-        // Save to localStorage as backup pointer, then navigate
+        // Keep the current document origin (especially content:// in APK WebView).
+        // Redirecting to raw.githubusercontent.com changes the storage origin and can
+        // make the user's existing localStorage ledgers appear missing.
         try {
           localStorage.setItem('msh_pending_version', ver);
           localStorage.setItem('msh_last_update_check', String(Date.now()));
         } catch(e){}
-        // If running as file/APK WebView: replace document
-        // Best path: redirect to remote URL (always latest)
-        if (UPDATE_BASE && remoteHtmlUrl.indexOf('http') === 0) {
-          window.location.href = remoteHtmlUrl + (remoteHtmlUrl.indexOf('?')>=0?'&':'?') + 'v=' + encodeURIComponent(ver) + '&t=' + Date.now();
-          return;
-        }
-        // Fallback: write and reload (works in some WebViews)
         document.open();
         document.write(text);
         document.close();
@@ -15078,9 +15082,10 @@ if ('serviceWorker' in navigator) {
       if (!silent) showSetup();
       return;
     }
-    var base = UPDATE_BASE.replace(/\/?$/, '/');
+    var base = normalizeBase(UPDATE_BASE);
+    UPDATE_BASE = base;
     var verUrl = base + 'version.json?t=' + Date.now();
-    fetch(verUrl, { cache: 'no-store' })
+    fetch(verUrl, { cache: 'no-store', mode: 'cors', credentials: 'omit' })
       .then(function(r){ if(!r.ok) throw new Error('version.json not found'); return r.json(); })
       .then(function(info){
         var remoteVer = String(info.version || '');
@@ -15113,8 +15118,8 @@ if ('serviceWorker' in navigator) {
         }
       })
       .catch(function(err){
-        if (!silent) toastUp('اپڈیٹ چیک ناکام — انٹرنیٹ / لنک چیک کریں');
-        console.warn(err);
+        if (!silent) toastUp('اپڈیٹ چیک ناکام: ' + (err && err.message ? err.message : 'انٹرنیٹ / لنک چیک کریں'));
+        console.warn('Mujtaba update check failed:', err);
       });
   }
 
@@ -15125,8 +15130,8 @@ if ('serviceWorker' in navigator) {
       '<div style="margin-top:8px"><input id="mshUpBase" type="url" dir="ltr" placeholder="https://raw.githubusercontent.com/USER/REPO/main/" value="'+cur.replace(/"/g,'&quot;')+'" style="width:95%;max-width:420px;padding:8px;border-radius:8px;border:2px solid #fbbf24;font-size:13px;box-sizing:border-box"></div>',
       [
         { label: '💾 محفوظ + چیک', primary: true, fn: function(){
-            var v = ($('mshUpBase') && $('mshUpBase').value || '').trim();
-            if (v && v.indexOf('http') !== 0) { toastUp('مکمل https:// لنک لکھیں'); return; }
+            var v = normalizeBase($('mshUpBase') && $('mshUpBase').value || '');
+            if (v && v.indexOf('https://') !== 0) { toastUp('مکمل https:// لنک لکھیں'); return; }
             UPDATE_BASE = v;
             try { localStorage.setItem('msh_update_base', v); } catch(e){}
             var b = $('mshUpdateBanner'); if (b) b.remove();
